@@ -1,3 +1,3 @@
 # EG1311
 
-Code for bobby, our robot.
+Code for bobby the robot, in order for him to pass EG1311.
