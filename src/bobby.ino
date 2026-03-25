@@ -1,7 +1,6 @@
 #include <Servo.h>
-Servo servo;
-
 enum State {
+  INIT,
   MOVING_TO_WALL,
   THROWING_BALL,
   AFTER_THROWING_BALL,
@@ -9,48 +8,56 @@ enum State {
   COMPLETE
 };
 
+enum Direction {
+  FORWARD,
+  BACKWARD,
+  STOP
+};
+
+// Function prototypes.
+// Arduino compiler complains if these are not declared here.
+void moveMotors(Direction dir);
+float readDistance();
+
 // Pinout
-int ULTR_TRIG = 9;  // Ultrasonic sensor trigger pin
-int ULTR_ECHO = 8;  // Ultrasonic sensor echo pin
+const int SERVO_OUT         = 10;
+const int ULTR_TRIG         = 9;
+const int ULTR_ECHO         = 8;
 
-int L_FWD = 7;
-int R_FWD = 5;
-int F_FWD = 3;
+const int FWD_PINS[3]       = {7, 5, 3}; // L, R, F
+const int BWD_PINS[3]       = {6, 4, 2}; // L, R, F
 
-int L_BWD = 6;
-int R_BWD = 4;
-int F_BWD = 2;
-
-int SERVO_OUT = 10;
+// Servo motor
+Servo servo;
 
 // Constants
-int STOPPING_DISTANCE = 15; // Centimetres
-int BAUD_RATE = 9600;
-float SPEED_OF_SOUND = 0.0345;
+const float SPEED_OF_SOUND  = 0.0345;
+const int STOPPING_DISTANCE = 15;   // Centimetres
+const int HALT_DURATION     = 5;    // Seconds
+// TODO: the values below still need to be calibrated. 
+// They are just guesses for now
+const int BACKWARD_DURATION = 20;   // Seconds
+const int PREP_ANGLE        = 20;   // Degrees
+const int THROWN_ANGLE      = 160;  // Degrees
 
-State state = MOVING_TO_WALL;
+// Serial communication
+const int BAUD_RATE         = 9600;
 
-void stopMotors() {
-  digitalWrite(L_FWD, LOW);
-  digitalWrite(R_FWD, LOW);
-  digitalWrite(F_FWD, LOW);
+// Robot state
+State state;
 
-  digitalWrite(L_BWD, LOW);
-  digitalWrite(R_BWD, LOW);
-  digitalWrite(F_BWD, LOW);
-}
-
-void moveMotors(bool fwd) {
-  int frontVoltage = fwd ? HIGH : LOW;
-  int backVoltage = fwd ? LOW : HIGH;
+void moveMotors(Direction dir) {
+  int frontVoltage = dir == Direction::FORWARD
+                     ? HIGH 
+                     : LOW; 
+  int backVoltage  = dir == Direction::BACKWARD 
+                     ? HIGH 
+                     : LOW;
   
-  digitalWrite(L_FWD, frontVoltage);
-  digitalWrite(R_FWD, frontVoltage);
-  digitalWrite(F_FWD, frontVoltage);
-  
-  digitalWrite(L_BWD, backVoltage);
-  digitalWrite(R_BWD, backVoltage);
-  digitalWrite(F_BWD, backVoltage);
+  for (int i = 0; i < 3; i++) {
+    digitalWrite(FWD_PINS[i], frontVoltage);
+    digitalWrite(BWD_PINS[i], backVoltage);
+  }
 }
 
 float readDistance() {
@@ -65,13 +72,10 @@ float readDistance() {
 
 void setup() {
   // Setup outputs
-  pinMode(L_FWD, OUTPUT);
-  pinMode(R_FWD, OUTPUT);
-  pinMode(F_FWD, OUTPUT);
-
-  pinMode(L_BWD, OUTPUT);
-  pinMode(R_BWD, OUTPUT);
-  pinMode(F_BWD, OUTPUT);
+  for (int i = 0; i < 3; i++) {
+    pinMode(FWD_PINS[i], OUTPUT);
+    pinMode(BWD_PINS[i], OUTPUT);
+  }
 
   pinMode(ULTR_TRIG, OUTPUT);
 
@@ -81,60 +85,73 @@ void setup() {
   pinMode(ULTR_ECHO, INPUT);
   Serial.begin(BAUD_RATE);
 
-  // prepare the robot's motors and servo
-  stopMotors();
+  // Prepare the robot's motors and servo
+  moveMotors(Direction::STOP);
   digitalWrite(ULTR_TRIG, LOW);
-  servo.write(20);
-  delay(1000);
+  servo.write(PREP_ANGLE);
+  delay(HALT_DURATION * 1000);
 
-  // setup the first state
-  state = MOVING_TO_WALL;
+  // Setup the first state
+  state = State::INIT;
 }
 
 void loop() {
   switch (state) {
-    case MOVING_TO_WALL:
-      // charge at the wall
-      moveMotors(true);
-      if (readDistance() < STOPPING_DISTANCE) {
-        stopMotors();
-        // wait and rest
-        delay(1000);
-        state = THROWING_BALL;
-      }
-      break;
+  case State::INIT:
+    Serial.println("Starting the robot...");
+    state = State::MOVING_TO_WALL;
+    Serial.println("Moving towards the wall...");
+    break;
 
-    case THROWING_BALL:
-      stopMotors();
-      // throw the ball
-      servo.write(160);
-      delay(1000);
-      state = AFTER_THROWING_BALL;
-      break;
+  case State::MOVING_TO_WALL: {
+    moveMotors(Direction::FORWARD);
+    float distance = readDistance();
+    Serial.print("Distance to wall: ");
+    Serial.print(distance);
+    Serial.println(" cm");
+    if (distance < STOPPING_DISTANCE) {
+      Serial.println("Reached the wall, stopping...");
+      moveMotors(Direction::STOP);
+      
+      delay(HALT_DURATION * 1000);
+      
+      state = State::THROWING_BALL;
+    }
+    break;
+  }
 
-    case AFTER_THROWING_BALL:
-      stopMotors();
-      // retract our arm
-      servo.write(20);
-      delay(1000);
-      state = GO_HOME;
-      break;
+  case State::THROWING_BALL:
+    Serial.println("Throwing the ball...");
+    servo.write(THROWN_ANGLE);
+    
+    delay(HALT_DURATION * 1000);
+    
+    state = State::AFTER_THROWING_BALL;
+    break;
 
-    case GO_HOME:
-      // run back to the start line
-      moveMotors(false);
+  case State::AFTER_THROWING_BALL:
+    Serial.println("Ball thrown, preparing to go back...");
+    servo.write(PREP_ANGLE);
+    
+    delay(HALT_DURATION * 1000);
+    
+    state = State::GO_HOME;
+    break;
 
-      // TODO: we need to estimate the time it takes to get back
-      //       to the start line
-      delay(5000);
-      state = COMPLETE;
-      break;
+  case State::GO_HOME:
+    Serial.println("Going back home...");
+    moveMotors(Direction::BACKWARD);
+    
+    delay(BACKWARD_DURATION * 1000);
+    
+    Serial.println("Task complete!");
+    state = State::COMPLETE;
+    break;
 
-    case COMPLETE:
-    default:
-      // do nothing and give up
-      stopMotors();
-      break;
+  case State::COMPLETE:
+  default:
+    moveMotors(Direction::STOP);
+    break;
   }
 
   delay(10);
