@@ -1,61 +1,141 @@
 #include <Servo.h>
 Servo servo;
 
-/* Inputs */
-int ECHO_PIN = 12;  /* Ultrasonic sensor echo pin */
+enum State {
+  MOVING_TO_WALL,
+  THROWING_BALL,
+  AFTER_THROWING_BALL,
+  GO_HOME,
+  COMPLETE
+};
 
-/* Outputs */
-int SERVO_PIN = 9;
-int MOTOR_PIN1 = 6;
-int MOTOR_PIN2 = 5;
-int TRIG_PIN = 13;  /* Ultrasonic sensor trigger pin */
+// Pinout
+int ULTR_TRIG = 9;  // Ultrasonic sensor trigger pin
+int ULTR_ECHO = 8;  // Ultrasonic sensor echo pin
 
-/* Constants */
-int STOPPING_DISTANCE = 1; /* Centimetres */
+int L_FWD = 7;
+int R_FWD = 5;
+int F_FWD = 3;
+
+int L_BWD = 6;
+int R_BWD = 4;
+int F_BWD = 2;
+
+int SERVO_OUT = 10;
+
+// Constants
+int STOPPING_DISTANCE = 15; // Centimetres
 int BAUD_RATE = 9600;
 float SPEED_OF_SOUND = 0.0345;
 
-void setup() {
-  /* Setup outputs */
-  pinMode(MOTOR_PIN1, OUTPUT);
-  pinMode(MOTOR_PIN2, OUTPUT);
-  pinMode(TRIG_PIN, OUTPUT);
-  digitalWrite(TRIG_PIN, LOW);
-  servo.attach(SERVO_PIN, 1000, 2000);
+State state = MOVING_TO_WALL;
 
-  /* Setup inputs */
-  pinMode(ECHO_PIN, INPUT);
+void stopMotors() {
+  digitalWrite(L_FWD, LOW);
+  digitalWrite(R_FWD, LOW);
+  digitalWrite(F_FWD, LOW);
+
+  digitalWrite(L_BWD, LOW);
+  digitalWrite(R_BWD, LOW);
+  digitalWrite(F_BWD, LOW);
+}
+
+void moveMotors(bool fwd) {
+  int frontVoltage = fwd ? HIGH : LOW;
+  int backVoltage = fwd ? LOW : HIGH;
+  
+  digitalWrite(L_FWD, frontVoltage);
+  digitalWrite(R_FWD, frontVoltage);
+  digitalWrite(F_FWD, frontVoltage);
+  
+  digitalWrite(L_BWD, backVoltage);
+  digitalWrite(R_BWD, backVoltage);
+  digitalWrite(F_BWD, backVoltage);
+}
+
+float readDistance() {
+  digitalWrite(ULTR_TRIG, HIGH);
+  delayMicroseconds(10);
+  digitalWrite(ULTR_TRIG, LOW);
+
+  int microsecs = pulseIn(ULTR_ECHO, HIGH);
+  float cms = microsecs * SPEED_OF_SOUND / 2; 
+  return cms;
+}
+
+void setup() {
+  // Setup outputs
+  pinMode(L_FWD, OUTPUT);
+  pinMode(R_FWD, OUTPUT);
+  pinMode(F_FWD, OUTPUT);
+
+  pinMode(L_BWD, OUTPUT);
+  pinMode(R_BWD, OUTPUT);
+  pinMode(F_BWD, OUTPUT);
+
+  pinMode(ULTR_TRIG, OUTPUT);
+
+  servo.attach(SERVO_OUT, 1000, 2000);
+
+  // Setup inputs
+  pinMode(ULTR_ECHO, INPUT);
   Serial.begin(BAUD_RATE);
+
+  // prepare the robot's motors and servo
+  stopMotors();
+  digitalWrite(ULTR_TRIG, LOW);
+  servo.write(20);
+  delay(1000);
+
+  // setup the first state
+  state = MOVING_TO_WALL;
 }
 
 void loop() {
-  for (int i = 0;i <= 180; i++) {
-    servo.write(i);
-    delay(5);
+  switch (state) {
+    case MOVING_TO_WALL:
+      // charge at the wall
+      moveMotors(true);
+      if (readDistance() < STOPPING_DISTANCE) {
+        stopMotors();
+        // wait and rest
+        delay(1000);
+        state = THROWING_BALL;
+      }
+      break;
+
+    case THROWING_BALL:
+      stopMotors();
+      // throw the ball
+      servo.write(160);
+      delay(1000);
+      state = AFTER_THROWING_BALL;
+      break;
+
+    case AFTER_THROWING_BALL:
+      stopMotors();
+      // retract our arm
+      servo.write(20);
+      delay(1000);
+      state = GO_HOME;
+      break;
+
+    case GO_HOME:
+      // run back to the start line
+      moveMotors(false);
+
+      // TODO: we need to estimate the time it takes to get back
+      //       to the start line
+      delay(5000);
+      state = COMPLETE;
+      break;
+
+    case COMPLETE:
+    default:
+      // do nothing and give up
+      stopMotors();
+      break;
   }
 
-  for (int i = 180;i >= 0; i--) {
-    servo.write(i);
-    delay(5);
-  }
-
-  /* Send a pulse to the ultrasonic sensor */
-  digitalWrite(TRIG_PIN, HIGH);
-  delayMicroseconds(10);
-  digitalWrite(TRIG_PIN, LOW);
-
-  /* Figure out how long the pulse was */
-  int microsecs = pulseIn(ECHO_PIN, HIGH);
-  float cms = microsecs * SPEED_OF_SOUND / 2; 
-  Serial.println(cms);
-
-  if (cms < STOPPING_DISTANCE) {
-    digitalWrite(MOTOR_PIN1, LOW);
-    digitalWrite(MOTOR_PIN2, LOW);
-  } else {
-    digitalWrite(MOTOR_PIN1, HIGH);
-    digitalWrite(MOTOR_PIN2, HIGH);
-  }
-  
   delay(10);
 }
