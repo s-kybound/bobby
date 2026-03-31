@@ -48,13 +48,13 @@ const int BWD_PINS[3]           = {6, 4, 2}; // L, R, F
 
 // Constants
 const float SPEED_OF_SOUND      = 0.0345;
-const int STOPPING_DISTANCE     = 15;   // Centimetres
+const int STOPPING_DISTANCE     = 20;   // Centimetres
 const int HALT_DURATION_MS      = 2000;
 // TODO: the values below still need to be calibrated. 
 // They are just guesses for now
-const int BACKWARD_DURATION_MS  = 20000;  // Milliseconds
-const int PREP_ANGLE            = 20;   // Degrees
-const int THROWN_ANGLE          = 160;  // Degrees
+const int BACKWARD_DURATION_MS  = 15000;  // Milliseconds
+const int PREP_ANGLE            = 170;   // Degrees
+const int THROWN_ANGLE          = 30;  // Degrees
 
 // Serial communication
 const int BAUD_RATE             = 9600;
@@ -83,8 +83,6 @@ void moveMotors(Direction dir) {
 }
 
 float readDistance() {
-  digitalWrite(ULTR_TRIG, LOW);
-  delayMicroseconds(10);
   digitalWrite(ULTR_TRIG, HIGH);
   delayMicroseconds(10);
   digitalWrite(ULTR_TRIG, LOW);
@@ -135,7 +133,7 @@ RobotState transition(RobotState currentState, RobotInput input) {
            : currentState;
 
   case StateTag::THROWING_BALL:
-    return (input.currentTime - currentState.enteredStateAt >= HALT_DURATION_MS)
+    return (input.currentTime - currentState.enteredStateAt >= HALT_DURATION_MS * 2)
            ? RobotState{ StateTag::AFTER_THROWING_BALL, input.currentTime }
            : currentState;
 
