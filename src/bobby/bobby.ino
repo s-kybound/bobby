@@ -32,13 +32,13 @@ Servo servo;
 
 // Constants
 const float SPEED_OF_SOUND  = 0.0345;
-const int STOPPING_DISTANCE = 15;   // Centimetres
-const int HALT_DURATION     = 5;    // Seconds
+const int STOPPING_DISTANCE = 25;   // Centimetres
+const int HALT_DURATION     = 1;    // Seconds
 // TODO: the values below still need to be calibrated. 
 // They are just guesses for now
-const int BACKWARD_DURATION = 20;   // Seconds
-const int PREP_ANGLE        = 20;   // Degrees
-const int THROWN_ANGLE      = 160;  // Degrees
+const int BACKWARD_DURATION = 6;   // Seconds
+const int PREP_ANGLE        = 170;   // Degrees
+const int THROWN_ANGLE      = 30;  // Degrees
 
 // Serial communication
 const int BAUD_RATE         = 9600;

@@ -48,11 +48,11 @@ const int BWD_PINS[3]           = {6, 4, 2}; // L, R, F
 
 // Constants
 const float SPEED_OF_SOUND      = 0.0345;
-const int STOPPING_DISTANCE     = 20;   // Centimetres
-const int HALT_DURATION_MS      = 2000;
+const int STOPPING_DISTANCE     = 25;   // Centimetres
+const int HALT_DURATION_MS      = 1000;
 // TODO: the values below still need to be calibrated. 
 // They are just guesses for now
-const int BACKWARD_DURATION_MS  = 15000;  // Milliseconds
+const int BACKWARD_DURATION_MS  = 6000;  // Milliseconds
 const int PREP_ANGLE            = 170;   // Degrees
 const int THROWN_ANGLE          = 30;  // Degrees
 
